@@ -6,6 +6,7 @@ import datetime
 # UPDATED IMPORTS based on new folder structure
 from database import get_db
 from models import sql_models, schemas
+from security import get_current_user
 
 router = APIRouter(
     prefix="/expenses",
@@ -14,12 +15,17 @@ router = APIRouter(
 
 # 1. CREATE
 @router.post("/add", response_model=schemas.ExpenseResponse)
-def add_new_expense(expense: schemas.ExpenseCreate, db: Session = Depends(get_db)):
+def add_new_expense(
+    expense: schemas.ExpenseCreate,
+    db: Session = Depends(get_db),
+    current_user: sql_models.User = Depends(get_current_user),
+):
     db_expense = sql_models.Expense(
         date=str(datetime.date.today()),
         category=expense.category,
         amount=expense.amount,
-        description=expense.description
+        description=expense.description,
+        user_id=current_user.id,
     )
     db.add(db_expense)
     db.commit()
@@ -28,13 +34,27 @@ def add_new_expense(expense: schemas.ExpenseCreate, db: Session = Depends(get_db
 
 # 2. READ ALL
 @router.get("/all", response_model=List[schemas.ExpenseResponse])
-def get_all_expenses(db: Session = Depends(get_db)):
-    return db.query(sql_models.Expense).all()
+def get_all_expenses(
+    db: Session = Depends(get_db),
+    current_user: sql_models.User = Depends(get_current_user),
+):
+    return (
+        db.query(sql_models.Expense)
+        .filter(sql_models.Expense.user_id == current_user.id)
+        .all()
+    )
 
 # 3. SUMMARY
 @router.get("/summary")
-def get_summary(db: Session = Depends(get_db)):
-    expenses = db.query(sql_models.Expense).all()
+def get_summary(
+    db: Session = Depends(get_db),
+    current_user: sql_models.User = Depends(get_current_user),
+):
+    expenses = (
+        db.query(sql_models.Expense)
+        .filter(sql_models.Expense.user_id == current_user.id)
+        .all()
+    )
     total = 0
     breakdown = {}
     
@@ -51,8 +71,19 @@ def get_summary(db: Session = Depends(get_db)):
 
 # 4. DELETE
 @router.delete("/delete/{expense_id}")
-def delete_expense(expense_id: int, db: Session = Depends(get_db)):
-    expense = db.query(sql_models.Expense).filter(sql_models.Expense.id == expense_id).first()
+def delete_expense(
+    expense_id: int,
+    db: Session = Depends(get_db),
+    current_user: sql_models.User = Depends(get_current_user),
+):
+    expense = (
+        db.query(sql_models.Expense)
+        .filter(
+            sql_models.Expense.id == expense_id,
+            sql_models.Expense.user_id == current_user.id,
+        )
+        .first()
+    )
     if expense is None:
         raise HTTPException(status_code=404, detail="Expense not found")
     
@@ -62,8 +93,20 @@ def delete_expense(expense_id: int, db: Session = Depends(get_db)):
 
 # 5. UPDATE
 @router.put("/update/{expense_id}", response_model=schemas.ExpenseResponse)
-def update_expense(expense_id: int, expense_update: schemas.ExpenseCreate, db: Session = Depends(get_db)):
-    db_expense = db.query(sql_models.Expense).filter(sql_models.Expense.id == expense_id).first()
+def update_expense(
+    expense_id: int,
+    expense_update: schemas.ExpenseCreate,
+    db: Session = Depends(get_db),
+    current_user: sql_models.User = Depends(get_current_user),
+):
+    db_expense = (
+        db.query(sql_models.Expense)
+        .filter(
+            sql_models.Expense.id == expense_id,
+            sql_models.Expense.user_id == current_user.id,
+        )
+        .first()
+    )
     if db_expense is None:
         raise HTTPException(status_code=404, detail="Expense not found")
     

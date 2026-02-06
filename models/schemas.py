@@ -8,6 +8,7 @@ class ExpenseCreate(BaseModel):
 class ExpenseResponse(ExpenseCreate):
     id: int
     date: str
+    user_id: int
 
     class Config:
         from_attributes = True
@@ -21,3 +22,7 @@ class UserResponse(BaseModel):
     id: int
     username: str
     email: str
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
